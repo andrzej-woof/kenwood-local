@@ -1,0 +1,20 @@
+services:
+  kenwood-local:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "443:8443"              # the mixer, DNS method (needs the host's port 443 free)
+      # - "8443:8443"           # the mixer, NAT method instead
+      - "127.0.0.1:8080:8080"   # API and UI; drop "127.0.0.1:" to open it to the LAN
+    volumes:
+      - data:/data
+    environment:
+      PASSTHROUGH: "true"
+      BLOCK_FIRMWARE: "true"
+      # UPSTREAM_DNS: 1.1.1.1,8.8.8.8
+      # API_TOKEN: change-me
+      # MQTT_URL: mqtt://192.168.88.10:1883
+      # MQTT_HA_DISCOVERY: "true"
+volumes:
+  data:

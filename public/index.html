@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooking Chef XL – local control</title>
+<style>
+  :root {
+    --bg: #e9ecef; --panel: #fbfcfc; --ink: #1b2026; --muted: #646e78; --line: #cfd5da;
+    --display: #14181c; --display-ink: #f3f5f6; --display-muted: #8d98a3;
+    --red: #c8102e; --green: #1f8a4c; --device: #1b2026; --cloud: #2563a8; --local: #a05a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #101316; --panel: #191d21; --ink: #e7eaed; --muted: #97a1ab; --line: #2c3238;
+      --display: #07090a; --red: #ff5a6e; --green: #4cc27f; --device: #e7eaed; --cloud: #7db4f0; --local: #e6a23c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 32px; display: grid; gap: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+  h1 { font-size: 1.25rem; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  #link { color: var(--muted); }
+  #link::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-right: 7px; }
+  #link.on::before { background: var(--green); }
+
+  /* The machine's own display, restated: three numbers you read at a glance. */
+  .display { background: var(--display); color: var(--display-ink); border-radius: 10px; padding: 18px 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .display div span { display: block; color: var(--display-muted); font-size: .85rem; }
+  .display div b { font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  #flags li { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: .85rem; color: var(--muted); }
+  #flags li.on { color: var(--ink); border-color: var(--ink); }
+
+  .cols { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; font-weight: 650; }
+  form { display: grid; gap: 10px; }
+  form + form { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .row.two { grid-template-columns: repeat(2, 1fr); }
+  label { display: grid; gap: 3px; font-size: .85rem; color: var(--muted); }
+  input, textarea, button { font: inherit; color: var(--ink); border-radius: 6px; border: 1px solid var(--line); background: var(--bg); padding: 7px 9px; min-width: 0; }
+  textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; resize: vertical; }
+  button { cursor: pointer; background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 600; }
+  button.stop { background: transparent; color: var(--red); border-color: var(--red); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--cloud); outline-offset: 2px; }
+  #result { min-height: 1.4em; margin: 10px 0 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+  #result.bad { color: var(--red); }
+
+  .loghead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .loghead label { display: flex; align-items: center; gap: 6px; }
+  #log { height: 420px; overflow: auto; margin: 0; padding: 0; list-style: none; font: .8rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #log li { display: grid; grid-template-columns: 5.2em 4.6em 1fr; gap: 8px; padding: 1px 0; border-bottom: 1px solid var(--line); }
+  #log time { color: var(--muted); }
+  #log span { overflow-wrap: anywhere; }
+  .device i { color: var(--device); } .cloud i { color: var(--cloud); } .local i { color: var(--local); } .info i, .info span { color: var(--muted); }
+  #log i { font-style: normal; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cooking Chef XL</h1>
+    <span id="link">Waiting for the server</span>
+  </header>
+
+  <div class="display" aria-live="polite">
+    <div><span>Speed</span><b id="speed">–</b></div>
+    <div><span>Time left</span><b id="left">–</b></div>
+    <div><span>Bowl</span><b id="bowl">–</b></div>
+  </div>
+  <ul id="flags" aria-label="Other status values"></ul>
+
+  <div class="cols">
+    <section>
+      <h2>Send a programme</h2>
+      <form id="programme">
+        <div class="row two">
+          <label>Speed <input name="speed" type="number" min="0" max="13" value="6" required></label>
+          <label>Temperature °C <input name="temp" type="number" min="0" max="180" placeholder="no heat"></label>
+          <label>Minutes <input name="min" type="number" min="0" value="10" required></label>
+          <label>Seconds <input name="sec" type="number" min="0" max="59" value="0" required></label>
+        </div>
+        <div class="row">
+          <button type="submit" style="grid-column: span 2">Send to mixer</button>
+          <button type="button" class="stop" id="cancel">Cancel</button>
+        </div>
+      </form>
+      <form id="raw">
+        <label>Any other message, as JSON
+          <textarea name="json" rows="4" spellcheck="false">{"command":"setProgramme","settings":{"time":600,"speed":6}}</textarea>
+        </label>
+        <button type="submit">Send JSON</button>
+      </form>
+      <p id="result" role="status"></p>
+    </section>
+
+    <section>
+      <div class="loghead">
+        <h2>Log</h2>
+        <label><input type="checkbox" id="quiet" checked> Hide status updates</label>
+      </div>
+      <ul id="log"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token');
+const withToken = (path) => token ? `${path}?token=${encodeURIComponent(token)}` : path;
+const names = { device: 'mixer', cloud: 'cloud', local: 'local', info: 'server' };
+const shown = ['speedSetting', 'remainingTime', 'bowlTemperature', 'temperatureSetting'];
+let entries = [];
+
+function clock(seconds) {
+  const m = Math.floor(seconds / 60), s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function renderState(state) {
+  const link = $('link');
+  link.className = state.connected ? 'on' : '';
+  link.textContent = !state.connected ? 'Mixer not connected'
+    : state.mode === 'standalone' ? 'Mixer connected, cloud not used'
+    : state.upstreamConnected ? 'Mixer connected, relaying to the cloud'
+    : 'Mixer connected, cloud unreachable';
+  const s = state.status;
+  $('speed').textContent = s.speedSetting ?? '–';
+  $('left').textContent = s.remainingTime == null ? '–' : clock(s.remainingTime);
+  $('bowl').textContent = s.bowlTemperature == null ? '–' : `${s.bowlTemperature}°` + (s.temperatureSetting ? ` → ${s.temperatureSetting}°` : '');
+  $('flags').replaceChildren(...Object.entries(s).filter(([k]) => !shown.includes(k)).map(([k, v]) => {
+    const li = document.createElement('li');
+    li.textContent = typeof v === 'boolean' ? k : `${k} ${v}`;
+    if (v === true || (typeof v !== 'boolean' && v)) li.className = 'on';
+    return li;
+  }));
+  for (const b of document.querySelectorAll('button')) b.disabled = !state.connected;
+}
+
+function isStatus(entry) { return entry.source === 'device' && entry.text.startsWith('{"type":"status"'); }
+
+function row(entry) {
+  const li = document.createElement('li');
+  li.className = entry.source;
+  const time = document.createElement('time'), who = document.createElement('i'), text = document.createElement('span');
+  time.textContent = new Date(entry.time).toLocaleTimeString([], { hour12: false });
+  who.textContent = names[entry.source];
+  text.textContent = entry.text;
+  li.append(time, who, text);
+  return li;
+}
+
+function renderLog() {
+  const quiet = $('quiet').checked;
+  $('log').replaceChildren(...entries.filter((e) => !(quiet && isStatus(e))).map(row));
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function addLog(entry) {
+  entries.push(entry);
+  if (entries.length > 500) entries.shift();
+  if ($('quiet').checked && isStatus(entry)) return;
+  const log = $('log'), atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.append(row(entry));
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function post(path, body) {
+  const result = $('result');
+  result.className = '';
+  result.textContent = 'Sending…';
+  try {
+    const r = await fetch(withToken(path), { method: 'POST', body: body === undefined ? '' : JSON.stringify(body) });
+    const data = await r.json();
+    result.className = r.ok && data.reply?.result ? '' : 'bad';
+    result.textContent = data.error ? `Not sent: ${data.error}`
+      : data.reply.result ? `Mixer accepted ${data.reply.acknowledged}`
+      : `Mixer refused ${data.reply.acknowledged}`;
+  } catch (e) {
+    result.className = 'bad';
+    result.textContent = `Could not reach the server: ${e.message}`;
+  }
+}
+
+// min/max cover 0 to 180; the gap between 0 and 20 needs its own check.
+const tempInput = $('programme').elements.temp;
+tempInput.addEventListener('input', () => {
+  const t = tempInput.value === '' ? 0 : Number(tempInput.value);
+  tempInput.setCustomValidity(t > 0 && t < 20 ? 'Temperature must be 0 or from 20 to 180' : '');
+});
+$('programme').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const settings = { time: Number(f.get('min')) * 60 + Number(f.get('sec')), speed: Number(f.get('speed')) };
+  if (f.get('temp') !== '') settings.temperature = Number(f.get('temp'));
+  post('/api/programme', settings);
+});
+$('cancel').addEventListener('click', () => post('/api/cancel'));
+$('raw').addEventListener('submit', (e) => {
+  e.preventDefault();
+  let body;
+  try { body = JSON.parse(new FormData(e.target).get('json')); }
+  catch (err) { $('result').className = 'bad'; $('result').textContent = `That is not valid JSON: ${err.message}`; return; }
+  post('/api/command', body);
+});
+$('quiet').addEventListener('change', renderLog);
+
+fetch(withToken('/api/log')).then((r) => r.json()).then((list) => {
+  if (!Array.isArray(list)) { $('link').textContent = 'Wrong or missing token: add ?token=… to the address'; return; }
+  entries = list;
+  renderLog();
+  const stream = new EventSource(withToken('/api/events'));
+  stream.addEventListener('state', (e) => renderState(JSON.parse(e.data)));
+  stream.addEventListener('log', (e) => { const entry = JSON.parse(e.data); if (!entries.some((x) => x.id === entry.id)) addLog(entry); });
+  stream.onerror = () => { $('link').className = ''; $('link').textContent = 'Lost contact with the server, retrying'; };
+});
+</script>
+</body>
+</html>
