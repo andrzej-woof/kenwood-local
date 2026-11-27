@@ -89,7 +89,8 @@ Plain HTTP on `API_HOST:API_PORT`. If `API_TOKEN` is set, send `Authorization: B
 | `GET /api/log` | The last 500 log lines |
 | `GET /api/events` | Server-sent events: `log` for each line, `state` on every change |
 
-For `/set`: `time` is seconds, or give `minutes` instead; `speed` defaults to 0; `temp` and
+For `/set`: `time` is seconds, or hours, minutes and seconds such as `10m30s`, `60s`, `1h`
+or `2h04m3s`; or give `minutes` instead; `speed` defaults to 0; `temp` and
 `temperature` are the same thing and optional. On every route, and over MQTT, `speed` must be
 a whole number from 0 to 13 and the temperature a whole number, 0 or from 20 to 180; anything else is refused
 with a 400 and not sent to the mixer. Example: `curl 'localhost:8080/set?minutes=40&temp=30'`.

@@ -41,9 +41,17 @@ function settingsFromQuery(q: URLSearchParams): Record<string, number> {
     }
     return value;
   };
+  // time is plain seconds, or hours, minutes and seconds in that order: 1h, 10m30s, 2h04m3s
+  const duration = () => {
+    const text = q.get('time')?.trim() ?? '';
+    if (!/[hms]/i.test(text)) return number('time');
+    const parts = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i.exec(text);
+    if (!parts) throw new HubError('time must be seconds, or like 10m30s, 1h or 2h04m3s', 400);
+    return Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+  };
   const minutes = number('minutes');
-  const time = number('time') ?? (minutes === undefined ? undefined : Math.round(minutes * 60));
-  if (time === undefined) throw new HubError('time (seconds) or minutes is required', 400);
+  const time = duration() ?? (minutes === undefined ? undefined : Math.round(minutes * 60));
+  if (time === undefined) throw new HubError('time (seconds or like 10m30s) or minutes is required', 400);
   const settings: Record<string, number> = { time, speed: number('speed') ?? 0 };
   const temperature = number('temp', 'temperature');
   if (temperature !== undefined) settings.temperature = temperature;
