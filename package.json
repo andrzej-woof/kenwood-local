@@ -2,6 +2,8 @@
   "name": "kenwood-local",
   "version": "0.1.0",
   "description": "Local proxy / replacement for api.getdrop.io (Kenwood Cooking Chef XL)",
+  "author": "andrzej-woof",
+  "license": "GPL-3.0-only",
   "type": "module",
   "private": true,
   "engines": {

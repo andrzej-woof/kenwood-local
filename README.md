@@ -129,6 +129,11 @@ The certificate is kept in the `data` volume. Settings go in `docker-compose.yml
 The compose file publishes the UI on the host's localhost only; change the port mapping
 and set `API_TOKEN` to reach it from elsewhere.
 
+GitHub Actions publishes an image for amd64 and arm64 to
+`ghcr.io/andrzej-woof/kenwood-local`: `:main` on every push to `main`, and `:1.2.3`, `:1.2`
+and `:latest` for a `v1.2.3` tag. To use it instead of building, replace `build: .` in
+`docker-compose.yml` with `image: ghcr.io/andrzej-woof/kenwood-local:main`.
+
 ## Protocol
 
 1. Mixer: `GET /devices/hello?native_id=<MAC>&version=<fw>&appliance_id=209&sig=<hash>`
@@ -158,3 +163,7 @@ mapped yet: run in passthrough mode, use the app, and read them off the log.
     src/api.ts      control API and web UI
     src/mqtt.ts     optional MQTT bridge
     public/         the web page
+
+## License
+
+GNU General Public License v3.0, see [LICENSE](LICENSE). Copyright (C) 2026 andrzej-woof.
