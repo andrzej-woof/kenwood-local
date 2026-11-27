@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json tsconfig.json pnpm-lock.yaml ./
 RUN pnpm ci
 COPY src ./src
-RUN pnpm run build && pnpm prune --omit=dev
+RUN pnpm run build && pnpm prune --prod
 
 FROM node:26-alpine
 RUN apk add --no-cache openssl
