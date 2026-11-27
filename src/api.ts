@@ -58,6 +58,57 @@ function settingsFromQuery(q: URLSearchParams): Record<string, number> {
   return settings;
 }
 
+const CLOSE_AFTER_MS = 2000;
+
+/** /set opened in a browser: a page that confirms and closes itself, or shows what went wrong. */
+async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
+  let status = 200;
+  let detail = '';
+  try {
+    if (!authorised(req, url)) throw new HubError('missing or wrong token', 401);
+    const settings = settingsFromQuery(url.searchParams);
+    const reply = await hub.send({ command: 'setProgramme', settings });
+    if (!reply.result) throw new HubError('the mixer refused the programme', 502);
+    const { time, speed, temperature } = settings;
+    detail = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}, speed ${speed}`
+      + (temperature ? `, ${temperature} °C` : ', no heat');
+  } catch (e) {
+    status = e instanceof HubError ? e.status : 500;
+    detail = (e as Error).message;
+  }
+  const ok = status === 200;
+  const escaped = detail.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>${ok ? 'Sent to the mixer' : 'Not sent'}</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 6px; padding: 24px; text-align: center; font: 17px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 1.5rem; margin: 0; color: ${ok ? '#1f8a4c' : '#c8102e'}; }
+  p { margin: 0; }
+  small { opacity: 0.65; }
+</style>
+</head>
+<body>
+<h1>${ok ? 'Sent to the mixer' : 'Not sent'}</h1>
+<p>${escaped}</p>
+${ok ? `<small id="hint">This page closes by itself.</small>
+<script>
+setTimeout(() => {
+  window.close();
+  // Browsers only let a page close a tab it was allowed to; say so if this one stayed open.
+  setTimeout(() => { document.getElementById('hint').textContent = 'You can close this page.'; }, 300);
+}, ${CLOSE_AFTER_MS});
+</script>` : ''}
+</body>
+</html>
+`);
+}
+
 /** Server-sent events: every log line, plus the state whenever it changes. */
 function events(req: IncomingMessage, res: ServerResponse) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -83,6 +134,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(page);
   }
+  // A browser asks for HTML and gets a page; curl and scripts keep getting JSON.
+  if ((key === 'GET /set' || key === 'POST /set') && req.headers.accept?.includes('text/html')) {
+    return setPage(req, res, url);
+  }
   if (!authorised(req, url)) return json(res, { error: 'missing or wrong token' }, 401);
 
   switch (key) {
@@ -98,7 +153,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case 'POST /api/cancel':
       return json(res, { reply: await hub.send({ command: 'cancelProgramme' }) });
     case 'POST /api/command':
-      return json(res, { reply: await hub.send(await readJson(req)) });
+      return json(res, { reply: await hub.send(await readJson(req), { unchecked: true }) });
     default: return json(res, { error: 'not found' }, 404);
   }
 }

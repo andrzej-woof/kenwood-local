@@ -80,11 +80,14 @@ class Hub extends EventEmitter {
     return true;
   }
 
-  /** Send a command to the mixer and wait for its acknowledgement. */
-  send(command: Record<string, unknown>): Promise<Ack> {
+  /**
+   * Send a command to the mixer and wait for its acknowledgement.
+   * `unchecked` skips the speed and temperature limits, for the raw /api/command route.
+   */
+  send(command: Record<string, unknown>, { unchecked = false } = {}): Promise<Ack> {
     const name = command.command;
     if (typeof name !== 'string' || !name) throw new HubError('body needs a "command" string', 400);
-    if (name === 'setProgramme') checkProgramme(command.settings);
+    if (name === 'setProgramme' && !unchecked) checkProgramme(command.settings);
     if (!this.sender) throw new HubError('mixer is not connected', 503);
     if (this.waiting.has(name)) throw new HubError(`still waiting for the previous ${name}`, 409);
 

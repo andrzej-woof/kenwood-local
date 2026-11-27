@@ -39,7 +39,11 @@
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
   h2 { font-size: 1rem; margin: 0 0 12px; font-weight: 650; }
   form { display: grid; gap: 10px; }
-  form + form { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  details { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 650; }
+  details form { margin-top: 12px; }
+  #edited { margin: 0; font-size: .85rem; color: var(--local); }
+  button.plain { background: transparent; color: var(--ink); border-color: var(--line); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .row.two { grid-template-columns: repeat(2, 1fr); }
   label { display: grid; gap: 3px; font-size: .85rem; color: var(--muted); }
@@ -91,12 +95,19 @@
           <button type="button" class="stop" id="cancel">Cancel</button>
         </div>
       </form>
-      <form id="raw">
-        <label>Any other message, as JSON
-          <textarea name="json" rows="4" spellcheck="false">{"command":"setProgramme","settings":{"time":600,"speed":6}}</textarea>
-        </label>
-        <button type="submit">Send JSON</button>
-      </form>
+      <details id="debug">
+        <summary>Debug</summary>
+        <form id="raw">
+          <label>Command built from the fields above; edit it, or write any other message. Sent as it is, with no limits
+            <textarea name="json" rows="9" spellcheck="false"></textarea>
+          </label>
+          <p id="edited" hidden>Edited by hand, so it no longer follows the fields above.</p>
+          <div class="row two">
+            <button type="submit">Send this command</button>
+            <button type="button" class="plain" id="reset">Reset from fields</button>
+          </div>
+        </form>
+      </details>
       <p id="result" role="status"></p>
     </section>
 
@@ -140,7 +151,7 @@ function renderState(state) {
     if (v === true || (typeof v !== 'boolean' && v)) li.className = 'on';
     return li;
   }));
-  for (const b of document.querySelectorAll('button')) b.disabled = !state.connected;
+  for (const b of document.querySelectorAll('button:not(#reset)')) b.disabled = !state.connected;
 }
 
 function isStatus(entry) { return entry.source === 'device' && entry.text.startsWith('{"type":"status"'); }
@@ -194,12 +205,33 @@ tempInput.addEventListener('input', () => {
   const t = tempInput.value === '' ? 0 : Number(tempInput.value);
   tempInput.setCustomValidity(t > 0 && t < 20 ? 'Temperature must be 0 or from 20 to 180' : '');
 });
-$('programme').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target);
+function programmeSettings() {
+  const f = new FormData($('programme'));
   const settings = { time: Number(f.get('min')) * 60 + Number(f.get('sec')), speed: Number(f.get('speed')) };
   if (f.get('temp') !== '') settings.temperature = Number(f.get('temp'));
-  post('/api/programme', settings);
+  return settings;
+}
+
+// Debug: the command the fields would send, kept in step with them until it is edited by hand.
+const rawInput = $('raw').elements.json;
+let edited = false;
+function showCommand() {
+  if (edited) return;
+  rawInput.value = JSON.stringify({ command: 'setProgramme', settings: programmeSettings() }, null, 2);
+}
+function setEdited(value) {
+  edited = value;
+  $('edited').hidden = !value;
+  showCommand();
+}
+rawInput.addEventListener('input', () => setEdited(true));
+$('reset').addEventListener('click', () => setEdited(false));
+$('programme').addEventListener('input', showCommand);
+showCommand();
+
+$('programme').addEventListener('submit', (e) => {
+  e.preventDefault();
+  post('/api/programme', programmeSettings());
 });
 $('cancel').addEventListener('click', () => post('/api/cancel'));
 $('raw').addEventListener('submit', (e) => {

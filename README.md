@@ -85,15 +85,20 @@ Plain HTTP on `API_HOST:API_PORT`. If `API_TOKEN` is set, send `Authorization: B
 | `POST /api/cancel` | Cancels the programme |
 | `GET /set?time=600&speed=6&temp=30` | Same as `/api/programme`, with the settings in the URL |
 | `GET /cancel` | Same as `/api/cancel` |
-| `POST /api/command` | Sends any JSON message that has a `command` field |
+| `POST /api/command` | Sends any JSON message that has a `command` field, as it is, with no limits applied |
 | `GET /api/log` | The last 500 log lines |
 | `GET /api/events` | Server-sent events: `log` for each line, `state` on every change |
 
 For `/set`: `time` is seconds, or hours, minutes and seconds such as `10m30s`, `60s`, `1h`
 or `2h04m3s`; or give `minutes` instead; `speed` defaults to 0; `temp` and
-`temperature` are the same thing and optional. On every route, and over MQTT, `speed` must be
+`temperature` are the same thing and optional. On every route except `/api/command`, and over MQTT, `speed` must be
 a whole number from 0 to 13 and the temperature a whole number, 0 or from 20 to 180; anything else is refused
 with a 400 and not sent to the mixer. Example: `curl 'localhost:8080/set?minutes=40&temp=30'`.
+
+Opened in a browser (a request that accepts `text/html`), `/set` answers with a page instead
+of JSON: a confirmation that closes itself after two seconds, or the error. Browsers only
+let a page close a tab that a link or script opened, so a tab you typed the address into
+stays open and says so.
 
 Commands wait up to 5 s for the mixer's acknowledgement and return it:
 
