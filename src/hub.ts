@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { config } from './config.js';
 
 /** Who a log line came from. */
@@ -28,6 +29,17 @@ function checkProgramme(settings: unknown) {
     throw new HubError(`temperature must be a whole number, 0 or from ${MIN_HEAT} to ${MAX_HEAT}`, 400);
   }
 }
+
+/** Tag or branch, and commit, this was built from; written next to this file by the build. */
+function readVersion(): { ref: string; commit: string } {
+  try {
+    const { ref, commit } = JSON.parse(readFileSync(new URL('./version.json', import.meta.url), 'utf8'));
+    return { ref: String(ref ?? ''), commit: String(commit ?? '') };
+  } catch {
+    return { ref: '', commit: '' };
+  }
+}
+const version = readVersion();
 
 const LOG_SIZE = 500;
 const ACK_TIMEOUT_MS = 5000;
@@ -116,6 +128,7 @@ class Hub extends EventEmitter {
       nativeId: this.nativeId,
       lastSeen: this.lastSeen ? new Date(this.lastSeen).toISOString() : null,
       status: this.status,
+      version,
     };
   }
 }

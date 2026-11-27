@@ -5,7 +5,10 @@ WORKDIR /app
 COPY package.json tsconfig.json pnpm-lock.yaml ./
 RUN pnpm ci
 COPY src ./src
-RUN pnpm run build && pnpm prune --prod
+COPY scripts ./scripts
+# The build records the tag or branch and the commit; it reads them from the checkout's .git.
+RUN apk add --no-cache git
+RUN --mount=type=bind,target=/repo GIT_DIR=/repo/.git pnpm run build && pnpm prune --prod
 
 FROM node:26-alpine
 RUN apk add --no-cache openssl

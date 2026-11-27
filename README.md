@@ -18,6 +18,10 @@ Needs Node 26 or newer and `openssl` (used once, to create a certificate).
 
 Then open http://127.0.0.1:8080.
 
+The page shows, top right, the tag or branch and the commit it was built from (also in
+`GET /api/status` as `version`). The build reads them from git, so a Docker build needs the
+`.git` directory in its context; without it the version is simply left out.
+
 ## Pointing the mixer here
 
 The mixer must reach this server when it looks for the cloud. Either method works;

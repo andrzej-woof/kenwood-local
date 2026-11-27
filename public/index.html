@@ -25,6 +25,7 @@
   #link { color: var(--muted); }
   #link::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-right: 7px; }
   #link.on::before { background: var(--green); }
+  #version { margin-left: auto; color: var(--muted); font: .8rem ui-monospace, Menlo, Consolas, monospace; }
 
   /* The machine's own display, restated: three numbers you read at a glance. */
   .display { background: var(--display); color: var(--display-ink); border-radius: 10px; padding: 18px 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -73,6 +74,7 @@
   <header>
     <h1>Cooking Chef XL</h1>
     <span id="link">Waiting for the server</span>
+    <span id="version" title="Version: tag or branch, and commit"></span>
   </header>
 
   <div class="display" aria-live="polite">
@@ -150,6 +152,7 @@ function renderState(state) {
     : state.mode === 'standalone' ? 'Mixer connected, cloud not used'
     : state.upstreamConnected ? 'Mixer connected, relaying to the cloud'
     : 'Mixer connected, cloud unreachable';
+  $('version').textContent = [state.version?.ref, state.version?.commit].filter(Boolean).join(' · ');
   const s = state.status;
   $('speed').textContent = s.speedSetting ?? '–';
   $('left').textContent = s.remainingTime == null ? '–' : clock(s.remainingTime);
