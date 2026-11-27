@@ -9,7 +9,7 @@ export class HubError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-export const MAX_SPEED = 13;
+export const MAX_SPEED = 12;
 export const MIN_HEAT = 20;
 export const MAX_HEAT = 180;
 

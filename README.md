@@ -94,7 +94,7 @@ or `2h04m3s`; or give `minutes` instead; `temp` and `temperature` are the same t
 optional. The tool's movement is one of `stir=1` to `stir=4`, `mix=1` to `mix=6`, `mix=min`,
 `mix=max`, or the raw `speed=N` (see the table under Protocol); giving more than one is
 refused, and giving none means `speed=0`, no movement. On every route except `/api/command`, and over MQTT, `speed` must be
-a whole number from 0 to 13 and the temperature a whole number, 0 or from 20 to 180; anything else is refused
+a whole number from 0 to 12 and the temperature a whole number, 0 or from 20 to 180; anything else is refused
 with a 400 and not sent to the mixer. Example: `curl 'localhost:8080/set?minutes=40&temp=30'`.
 
 Opened in a browser (a request that accepts `text/html`), `/set` answers with a page instead
