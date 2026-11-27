@@ -145,6 +145,16 @@ of JSON: a confirmation that closes itself after two seconds, or the error. Brow
 let a page close a tab that a link or script opened, so a tab you typed the address into
 stays open and says so.
 
+That makes `/set` usable as a link. In recipe apps such as [Mealie](https://mealie.io/) you
+can put links in a recipe's steps that set the programme for you:
+
+    Now use the stirring tool and
+    <a href="http://[KENWOOD_LOCAL_IP]:8080/set?stir=2&time=1h20m&temp=60" target="_blank">stir on speed 2 for 1 hour and 20 minutes, at 60 deg C</a>
+
+The API has to be reachable from the device you read the recipe on, so it must listen on
+the LAN (`API_HOST=0.0.0.0`, or in Docker drop `127.0.0.1:` from the port mapping). If
+`API_TOKEN` is set, add `&token=<token>` to the link.
+
 Commands wait up to 5 s for the mixer's acknowledgement and return it:
 
     curl -X POST localhost:8080/api/programme -d '{"time":600,"speed":6}'
