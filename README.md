@@ -24,34 +24,73 @@ The page shows, top right, the tag or branch and the commit it was built from (a
 
 ## Pointing the mixer here
 
-The mixer must reach this server when it looks for the cloud. Either method works;
-power-cycle the mixer afterwards.
+The mixer must reach this server when it looks for the cloud. Power-cycle the mixer after
+setting any of this up.
 
-**DNS (simplest).** Two static entries on the network's DNS server, one for the API and one
-for the WebSocket host the cloud sends the mixer to. On a MikroTik:
+The KCL95 appears to ignore the DNS server the router hands out and ask `8.8.8.8` directly,
+so it gets the cloud's real address: **static DNS entries on the router are not enough by
+themselves.** Its traffic has to be redirected on the router instead.
 
-    /ip dns static add name=api.getdrop.io address=192.168.88.X
-    /ip dns static add name=events-shards2.getdrop.io address=192.168.88.X
+**NAT (works, tested on a MikroTik).** Send everything the mixer sends to port 443 to this
+server, whatever address it was meant for:
 
-This needs the server reachable on port 443: set `DEVICE_PORT=443` (binding it needs root
-or `setcap cap_net_bind_service=+ep $(which node)` on Linux), or use the Docker port
-mapping `443:8443`. It also needs the mixer to use the DNS server your router hands out,
-which is the normal case.
+    /ip firewall nat add chain=dstnat src-address=[MIXER_IP_ADDRESS] protocol=tcp dst-port=443 action=dst-nat to-addresses=[KENWOOD_LOCAL_IP_ADDRESS] to-ports=8443
+    /ip firewall nat add chain=srcnat src-address=[MIXER_IP_ADDRESS] dst-address=[KENWOOD_LOCAL_IP_ADDRESS] protocol=tcp dst-port=8443 action=masquerade
 
-**NAT.** No DNS change and any port; redirect the mixer's outgoing 443 on the router:
+The first rule does the redirect. The second makes the server's answers go back through the
+router; it is needed when the mixer and this server are on the same network. Give the mixer
+a fixed address (a static DHCP lease) so the rules keep matching. No DNS change is needed,
+and `DEVICE_PORT` can stay at 8443.
 
-    /ip firewall nat add chain=dstnat src-address=192.168.88.157 protocol=tcp dst-port=443 action=dst-nat to-addresses=192.168.88.X to-ports=8443
-    /ip firewall nat add chain=srcnat src-address=192.168.88.157 dst-address=192.168.88.X protocol=tcp dst-port=8443 action=masquerade
+The cloud also names a WebSocket host for the mixer to connect to. This server replaces it
+with `WS_HOST` (default `events-shards2.getdrop.io`) before answering, and that connection
+is to port 443 as well, so the same rule catches it whichever host is named. The relay
+itself still connects to the host the cloud chose.
 
-The cloud chooses a WebSocket host for the mixer. This server always replaces it with
-`WS_HOST` (default `events-shards2.getdrop.io`) before answering the mixer, so these two
-entries are enough whichever shard the cloud picks. The relay itself still connects to the
-host the cloud chose.
+### Other ways
+
+None of these has been tested with the mixer.
+
+- **The same NAT on a Linux router** (OpenWrt, or any box doing the routing):
+
+      iptables -t nat -A PREROUTING -s [MIXER_IP_ADDRESS] -p tcp --dport 443 -j DNAT --to-destination [KENWOOD_LOCAL_IP_ADDRESS]:8443
+      iptables -t nat -A POSTROUTING -s [MIXER_IP_ADDRESS] -d [KENWOOD_LOCAL_IP_ADDRESS] -p tcp --dport 8443 -j MASQUERADE
+
+- **Redirect the mixer's DNS, then use static entries.** Catch its queries to `8.8.8.8` and
+  answer them from the router, where the two names point at this server:
+
+      /ip firewall nat add chain=dstnat src-address=[MIXER_IP_ADDRESS] protocol=udp dst-port=53 action=redirect to-ports=53
+      /ip firewall nat add chain=dstnat src-address=[MIXER_IP_ADDRESS] protocol=tcp dst-port=53 action=redirect to-ports=53
+      /ip dns static add name=api.getdrop.io address=[KENWOOD_LOCAL_IP_ADDRESS]
+      /ip dns static add name=events-shards2.getdrop.io address=[KENWOOD_LOCAL_IP_ADDRESS]
+
+  The router must accept DNS requests from the LAN (`/ip dns set allow-remote-requests=yes`).
+  The mixer then connects to this server's port 443 directly, so set `DEVICE_PORT=443`
+  (binding it needs root or `setcap cap_net_bind_service=+ep $(which node)` on Linux) or use
+  the Docker port mapping `443:8443`. More parts than the NAT rules for the same result;
+  useful mainly if you would rather not redirect port 443.
+
+- **Make this server's host the mixer's gateway.** Put the mixer on its own VLAN or Wi-Fi
+  network, or give it a DHCP lease that names this server's host as the gateway. Enable
+  forwarding on that host and redirect there:
+
+      iptables -t nat -A PREROUTING -s [MIXER_IP_ADDRESS] -p tcp --dport 443 -j REDIRECT --to-ports 8443
+
+  This needs nothing from the router beyond the DHCP lease, so it suits routers that cannot
+  do per-device NAT. With Docker, run the container with `network_mode: host` for this.
+
+- **A static route for the cloud's addresses** to this server's host, combined with the
+  redirect above. Not recommended: the cloud's addresses change.
+
+Whichever you choose, the mixer's own lookups stay harmless: it may resolve the real
+address, but the connection ends up here.
 
 ### Finding the real cloud
 
-With the DNS entry in place, this server's own lookups of `api.getdrop.io` would lead back
-to itself. So for passthrough it resolves cloud names separately:
+In passthrough mode this server has to reach the real cloud itself. The NAT rules only
+match the mixer's address, so its own connections are not redirected. If you use the DNS
+method, though, a lookup of `api.getdrop.io` through the router would lead back here, so
+cloud names are resolved separately:
 
 | Setting | Effect |
 |---|---|

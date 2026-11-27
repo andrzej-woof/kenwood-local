@@ -61,7 +61,7 @@ async function onRequest(req: IncomingMessage, res: ServerResponse) {
           const target = new URL(answer.data.url);
           upstreamUrls.clear();
           upstreamUrls.set(target.pathname, target.href); // the relay still goes to the shard the cloud chose
-          // The mixer always gets the same host name, so one DNS entry covers every shard.
+          // The mixer always gets the same host name, so a DNS setup needs one entry for every shard.
           answer.data.url = `wss://${config.wsHost}${target.pathname}${target.search}`;
           text = JSON.stringify(answer);
         } catch { /* not a "connect" answer */ }

@@ -4,8 +4,8 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "443:8443"              # the mixer, DNS method (needs the host's port 443 free)
-      # - "8443:8443"           # the mixer, NAT method instead
+      - "8443:8443"             # the mixer, redirected here by the router's NAT rules (see README)
+      # - "443:8443"            # instead, if the mixer is to reach this host on 443 directly
       - "127.0.0.1:8080:8080"   # API and UI; drop "127.0.0.1:" to open it to the LAN
     volumes:
       - data:/data
