@@ -83,15 +83,17 @@ Plain HTTP on `API_HOST:API_PORT`. If `API_TOKEN` is set, send `Authorization: B
 | `GET /api/status` | Connection state and the mixer's last known status |
 | `POST /api/programme` | Body is the settings, e.g. `{"time":600,"speed":6}` or `{"time":2400,"temperature":30,"speed":0}` |
 | `POST /api/cancel` | Cancels the programme |
-| `GET /set?time=600&speed=6&temp=30` | Same as `/api/programme`, with the settings in the URL |
+| `GET /set?time=600&mix=1&temp=30` | Same as `/api/programme`, with the settings in the URL |
 | `GET /cancel` | Same as `/api/cancel` |
 | `POST /api/command` | Sends any JSON message that has a `command` field, as it is, with no limits applied |
 | `GET /api/log` | The last 500 log lines |
 | `GET /api/events` | Server-sent events: `log` for each line, `state` on every change |
 
 For `/set`: `time` is seconds, or hours, minutes and seconds such as `10m30s`, `60s`, `1h`
-or `2h04m3s`; or give `minutes` instead; `speed` defaults to 0; `temp` and
-`temperature` are the same thing and optional. On every route except `/api/command`, and over MQTT, `speed` must be
+or `2h04m3s`; or give `minutes` instead; `temp` and `temperature` are the same thing and
+optional. The tool's movement is one of `stir=1` to `stir=4`, `mix=1` to `mix=6`, `mix=min`,
+`mix=max`, or the raw `speed=N` (see the table under Protocol); giving more than one is
+refused, and giving none means `speed=0`, no movement. On every route except `/api/command`, and over MQTT, `speed` must be
 a whole number from 0 to 13 and the temperature a whole number, 0 or from 20 to 180; anything else is refused
 with a 400 and not sent to the mixer. Example: `curl 'localhost:8080/set?minutes=40&temp=30'`.
 
@@ -156,9 +158,19 @@ and `:latest` for a `v1.2.3` tag. To use it instead of building, replace `build:
 | mixer | `{"type":"status","data":{...}}` (full once, then only changed fields) |
 
 `time` is seconds. `temperature` is °C and optional; the mixer reports it back as
-`temperatureSetting`. `speed` may be 0 (heat without stirring) and is not the number shown
-in the app ("Speed 1" was sent as 6). The other speed values and any other commands are not
-mapped yet: run in passthrough mode, use the app, and read them off the log.
+`temperatureSetting`. `speed` is not the number shown on the mixer:
+
+| `speed` | Mixer does |
+|---|---|
+| 0 | Nothing (heat without stirring) |
+| 1, 2, 3 | Stir 2, 3, 4 |
+| 4 | Stir 1 |
+| 5 | Mix minimum |
+| 6 to 11 | Mix 1 to 6 |
+| 12 | Mix maximum |
+
+Any other commands are not mapped yet: run in passthrough mode, use the app, and read them
+off the log.
 
 ## Layout
 

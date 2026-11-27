@@ -47,7 +47,9 @@
   .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .row.two { grid-template-columns: repeat(2, 1fr); }
   label { display: grid; gap: 3px; font-size: .85rem; color: var(--muted); }
-  input, textarea, button { font: inherit; color: var(--ink); border-radius: 6px; border: 1px solid var(--line); background: var(--bg); padding: 7px 9px; min-width: 0; }
+  [hidden] { display: none !important; }
+  .wide { grid-column: 1 / -1; }
+  input, select, textarea, button { font: inherit; color: var(--ink); border-radius: 6px; border: 1px solid var(--line); background: var(--bg); padding: 7px 9px; min-width: 0; }
   textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; resize: vertical; }
   button { cursor: pointer; background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 600; }
   button.stop { background: transparent; color: var(--red); border-color: var(--red); }
@@ -85,8 +87,15 @@
       <h2>Send a programme</h2>
       <form id="programme">
         <div class="row two">
-          <label>Speed <input name="speed" type="number" min="0" max="13" value="6" required></label>
-          <label>Temperature °C <input name="temp" type="number" min="0" max="180" placeholder="no heat"></label>
+          <label id="modeLabel">Tool movement
+            <select name="mode">
+              <option value="off">Off</option>
+              <option value="stir">Stir</option>
+              <option value="mix" selected>Mix</option>
+            </select>
+          </label>
+          <label id="levelLabel">Speed <select name="level"></select></label>
+          <label class="wide">Temperature °C <input name="temp" type="number" min="0" max="180" placeholder="no heat"></label>
           <label>Minutes <input name="min" type="number" min="0" value="10" required></label>
           <label>Seconds <input name="sec" type="number" min="0" max="59" value="0" required></label>
         </div>
@@ -205,9 +214,25 @@ tempInput.addEventListener('input', () => {
   const t = tempInput.value === '' ? 0 : Number(tempInput.value);
   tempInput.setCustomValidity(t > 0 && t < 20 ? 'Temperature must be 0 or from 20 to 180' : '');
 });
+
+// The "speed" value the mixer takes for each stir and mix setting: [label, value].
+const levels = {
+  stir: [['1', 4], ['2', 1], ['3', 2], ['4', 3]],
+  mix: [['Minimum', 5], ['1', 6], ['2', 7], ['3', 8], ['4', 9], ['5', 10], ['6', 11], ['Maximum', 12]],
+};
+const modeInput = $('programme').elements.mode, levelInput = $('programme').elements.level;
+function showLevels() {
+  const list = levels[modeInput.value];
+  $('levelLabel').hidden = !list;
+  $('modeLabel').classList.toggle('wide', !list);
+  levelInput.replaceChildren(...(list ?? []).map(([label, value]) => new Option(label, value, label === '1', label === '1')));
+}
+modeInput.addEventListener('input', showLevels);
+showLevels();
+
 function programmeSettings() {
   const f = new FormData($('programme'));
-  const settings = { time: Number(f.get('min')) * 60 + Number(f.get('sec')), speed: Number(f.get('speed')) };
+  const settings = { time: Number(f.get('min')) * 60 + Number(f.get('sec')), speed: f.get('mode') === 'off' ? 0 : Number(f.get('level')) };
   if (f.get('temp') !== '') settings.temperature = Number(f.get('temp'));
   return settings;
 }

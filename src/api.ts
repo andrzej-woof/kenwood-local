@@ -30,7 +30,27 @@ function authorised(req: IncomingMessage, url: URL) {
   return req.headers.authorization === `Bearer ${config.apiToken}` || url.searchParams.get('token') === config.apiToken;
 }
 
-/** Settings from a query string: /set?temp=30&time=600&speed=6 */
+/** What each "speed" value makes the mixer do; the index is the value sent. */
+const SPEEDS = ['off', 'stir 2', 'stir 3', 'stir 4', 'stir 1', 'mix min',
+  'mix 1', 'mix 2', 'mix 3', 'mix 4', 'mix 5', 'mix 6', 'mix max'];
+
+/** The speed value from speed=N, stir=1..4 or mix=1..6|min|max; 0 when none is given. */
+function speedFromQuery(q: URLSearchParams): number {
+  const given = ['speed', 'stir', 'mix'].filter((n) => q.has(n));
+  if (given.length > 1) throw new HubError(`give only one of ${given.join(', ')}`, 400);
+  const [name] = given;
+  if (!name) return 0;
+  const value = q.get(name)!.trim().toLowerCase();
+  if (name === 'speed') {
+    if (!/^\d+$/.test(value)) throw new HubError('speed must be a whole number, 0 or more', 400);
+    return Number(value);
+  }
+  const speed = SPEEDS.indexOf(`${name} ${value}`);
+  if (speed < 0) throw new HubError(name === 'stir' ? 'stir must be 1 to 4' : 'mix must be 1 to 6, min or max', 400);
+  return speed;
+}
+
+/** Settings from a query string: /set?temp=30&time=600&mix=1 */
 function settingsFromQuery(q: URLSearchParams): Record<string, number> {
   const number = (...names: string[]) => {
     const name = names.find((n) => q.has(n));
@@ -52,7 +72,7 @@ function settingsFromQuery(q: URLSearchParams): Record<string, number> {
   const minutes = number('minutes');
   const time = duration() ?? (minutes === undefined ? undefined : Math.round(minutes * 60));
   if (time === undefined) throw new HubError('time (seconds or like 10m30s) or minutes is required', 400);
-  const settings: Record<string, number> = { time, speed: number('speed') ?? 0 };
+  const settings: Record<string, number> = { time, speed: speedFromQuery(q) };
   const temperature = number('temp', 'temperature');
   if (temperature !== undefined) settings.temperature = temperature;
   return settings;
@@ -70,7 +90,7 @@ async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
     const reply = await hub.send({ command: 'setProgramme', settings });
     if (!reply.result) throw new HubError('the mixer refused the programme', 502);
     const { time, speed, temperature } = settings;
-    detail = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}, speed ${speed}`
+    detail = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}, ${speed === 0 ? 'no stirring' : SPEEDS[speed] ?? `speed ${speed}`}`
       + (temperature ? `, ${temperature} °C` : ', no heat');
   } catch (e) {
     status = e instanceof HubError ? e.status : 500;
