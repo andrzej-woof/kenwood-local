@@ -78,7 +78,7 @@ function settingsFromQuery(q: URLSearchParams): Record<string, number> {
   return settings;
 }
 
-const CLOSE_AFTER_MS = 2000;
+const CLOSE_AFTER_MS = config.setCloseInstantly ? 0 : 2000;
 
 /** /set opened in a browser: a page that confirms and closes itself, or shows what went wrong. */
 async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -111,6 +111,7 @@ async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
   h1 { font-size: 1.5rem; margin: 0; color: ${ok ? '#1f8a4c' : '#c8102e'}; }
   p { margin: 0; }
   small { opacity: 0.65; }
+  button { justify-self: center; margin-top: 14px; padding: 9px 22px; font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; border: 1px solid; background: transparent; color: inherit; }
 </style>
 </head>
 <body>
@@ -123,7 +124,7 @@ setTimeout(() => {
   // Browsers only let a page close a tab it was allowed to; say so if this one stayed open.
   setTimeout(() => { document.getElementById('hint').textContent = 'You can close this page.'; }, 300);
 }, ${CLOSE_AFTER_MS});
-</script>` : ''}
+</script>` : '<button type="button" onclick="location.reload()">Retry</button>'}
 </body>
 </html>
 `);

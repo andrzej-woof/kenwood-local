@@ -20,6 +20,7 @@ export const config = {
   apiHost: str('API_HOST', '127.0.0.1'),
   apiPort: Number(str('API_PORT', '8080')),
   apiToken: str('API_TOKEN', ''),
+  setCloseInstantly: bool('SET_CLOSE_INSTANTLY', false),
   cert: str('TLS_CERT', 'cert.pem'),
   key: str('TLS_KEY', 'key.pem'),
   mqttUrl: str('MQTT_URL', ''),
