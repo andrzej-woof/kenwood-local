@@ -78,9 +78,10 @@ function settingsFromQuery(q: URLSearchParams): Record<string, number> {
   return settings;
 }
 
-const CLOSE_AFTER_MS = config.setCloseInstantly ? 0 : 2000;
+const LEAVE_AFTER_MS = config.setPageInstant ? 0 : 2000;
+const back = config.setPageAction === 'back';
 
-/** /set opened in a browser: a page that confirms and closes itself, or shows what went wrong. */
+/** /set opened in a browser: a page that confirms and then closes itself or goes back, or shows what went wrong. */
 async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
   let status = 200;
   let detail = '';
@@ -117,13 +118,14 @@ async function setPage(req: IncomingMessage, res: ServerResponse, url: URL) {
 <body>
 <h1>${ok ? 'Sent to the mixer' : 'Not sent'}</h1>
 <p>${escaped}</p>
-${ok ? `<small id="hint">This page closes by itself.</small>
+${ok ? `<small id="hint">${back ? 'Going back to the page you came from.' : 'This page closes by itself.'}</small>
 <script>
 setTimeout(() => {
-  window.close();
-  // Browsers only let a page close a tab it was allowed to; say so if this one stayed open.
+  ${back ? 'history.back()' : 'window.close()'};
+  // A tab with no earlier page cannot go back, and browsers only let a page close a tab
+  // that a link or script opened; say so if this one is still here.
   setTimeout(() => { document.getElementById('hint').textContent = 'You can close this page.'; }, 300);
-}, ${CLOSE_AFTER_MS});
+}, ${LEAVE_AFTER_MS});
 </script>` : '<button type="button" onclick="location.reload()">Retry</button>'}
 </body>
 </html>

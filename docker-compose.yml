@@ -14,7 +14,8 @@ services:
       BLOCK_FIRMWARE: "true"
       # UPSTREAM_DNS: 1.1.1.1,8.8.8.8
       # API_TOKEN: change-me
-      # SET_CLOSE_INSTANTLY: "true"
+      # SET_PAGE_ACTION: back
+      # SET_PAGE_INSTANT: "true"
       # MQTT_URL: mqtt://192.168.88.10:1883
       # MQTT_HA_DISCOVERY: "true"
 volumes:

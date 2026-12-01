@@ -141,17 +141,25 @@ a whole number from 0 to 12 and the temperature a whole number, 0 or from 20 to 
 with a 400 and not sent to the mixer. Example: `curl 'localhost:8080/set?minutes=40&temp=30'`.
 
 Opened in a browser (a request that accepts `text/html`), `/set` answers with a page instead
-of JSON: a confirmation that closes itself after two seconds (at once with
-`SET_CLOSE_INSTANTLY=true`), or the error with a Retry button that sends the same request
-again. Browsers only
-let a page close a tab that a link or script opened, so a tab you typed the address into
-stays open and says so.
+of JSON: a confirmation, or the error with a Retry button that sends the same request
+again. What the confirmation does next is set by two variables:
+
+| Setting | Effect |
+|---|---|
+| `SET_PAGE_ACTION=close` (default) | The tab closes itself. For links that open a new tab (`target="_blank"`) |
+| `SET_PAGE_ACTION=back` | The browser goes back to the page the link was on. For links that open in the same tab |
+| `SET_PAGE_INSTANT=true` | Either of them happens at once instead of after two seconds |
+
+Browsers only let a page close a tab that a link or script opened, and a new tab has no
+page to go back to; in both cases the page stays open and says so.
 
 That makes `/set` usable as a link. In recipe apps such as [Mealie](https://mealie.io/) you
 can put links in a recipe's steps that set the programme for you:
 
     Now use the stirring tool and
     <a href="http://[KENWOOD_LOCAL_IP]:8080/set?stir=2&time=1h20m&temp=60" target="_blank">stir on speed 2 for 1 hour and 20 minutes, at 60 deg C</a>
+
+With `SET_PAGE_ACTION=back`, leave out `target="_blank"` so the link opens in the same tab.
 
 The API has to be reachable from the device you read the recipe on, so it must listen on
 the LAN (`API_HOST=0.0.0.0`, or in Docker drop `127.0.0.1:` from the port mapping). If
